@@ -1,0 +1,1490 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>교실 자리배정 도우미</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        @keyframes fadeInScale {
+            from {
+                opacity: 0;
+                transform: scale(0.5);
+            }
+            to {
+                opacity: 1;
+                transform: scale(1);
+            }
+        }
+
+        @keyframes slideIn {
+            from {
+                opacity: 0;
+                transform: translateY(20px);
+            }
+            to {
+                opacity: 1;
+                transform: translateY(0);
+            }
+        }
+
+        @keyframes pulse {
+            0%, 100% { opacity: 1; }
+            50% { opacity: 0.5; }
+        }
+
+        .countdown-number {
+            animation: fadeInScale 0.6s ease-in-out;
+        }
+
+        .fade-in-animation {
+            animation: slideIn 0.3s ease-out;
+        }
+
+        .pulse-animation {
+            animation: pulse 1s ease-in-out infinite;
+        }
+
+        .tab-content {
+            display: none;
+        }
+
+        .tab-content.active {
+            display: block;
+        }
+
+        .cell-grid {
+            display: grid;
+            gap: 4px;
+            padding: 8px;
+            background-color: rgba(0, 0, 0, 0.02);
+            border-radius: 8px;
+        }
+
+        .grid-cell {
+            cursor: pointer;
+            transition: all 0.2s ease;
+            border: 2px solid transparent;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-weight: 600;
+            border-radius: 4px;
+            overflow: hidden;
+            text-align: center;
+            padding: 2px;
+            word-break: break-word;
+            user-select: none;
+        }
+
+        .grid-cell:hover {
+            transform: scale(1.05);
+            border-color: #333;
+        }
+
+        .grid-cell.fixed-seat {
+            border: 3px solid #9c27b0;
+        }
+
+        .grid-cell.front-area {
+            background-color: #ffa500;
+            color: white;
+        }
+
+        .grid-cell.back-area {
+            background-color: #87ceeb;
+            color: white;
+        }
+
+        .grid-cell.fixed-area {
+            background-color: #ff69b4;
+            color: white;
+        }
+
+        .grid-cell.normal-area {
+            background-color: #d0d0d0;
+            color: #333;
+        }
+
+        .grid-cell.masked {
+            background-color: #4a4a4a;
+            color: transparent;
+        }
+
+        .grid-cell.masked:hover {
+            background-color: #666;
+        }
+
+        .grid-cell.selected {
+            box-shadow: inset 0 0 0 3px #333;
+        }
+
+        .modal-overlay {
+            display: none;
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background-color: rgba(0, 0, 0, 0.7);
+            z-index: 1000;
+            justify-content: center;
+            align-items: center;
+        }
+
+        .modal-overlay.active {
+            display: flex;
+        }
+
+        .modal-content {
+            background: white;
+            border-radius: 16px;
+            padding: 2rem;
+            box-shadow: 0 20px 60px rgba(0, 0, 0, 0.3);
+            z-index: 1001;
+            animation: slideIn 0.3s ease-out;
+        }
+
+        .countdown-modal {
+            text-align: center;
+        }
+
+        .countdown-display {
+            font-size: 120px;
+            font-weight: bold;
+            color: #ff6b6b;
+            margin: 20px 0;
+        }
+
+        .hover-scale {
+            transition: transform 0.2s ease;
+        }
+
+        .hover-scale:hover {
+            transform: scale(1.05);
+        }
+
+        .section-card {
+            border-radius: 12px;
+            background: white;
+            border: 1px solid #e5e7eb;
+            padding: 1.5rem;
+            margin-bottom: 1rem;
+            animation: slideIn 0.3s ease-out;
+        }
+
+        .section-title {
+            font-size: 1.125rem;
+            font-weight: 700;
+            color: #1f2937;
+            margin-bottom: 1rem;
+        }
+
+        .student-item {
+            display: flex;
+            align-items: center;
+            gap: 0.5rem;
+            padding: 0.75rem;
+            background-color: #f3f4f6;
+            border-radius: 8px;
+            animation: slideIn 0.3s ease-out;
+        }
+
+        .input-field {
+            width: 100%;
+            padding: 0.5rem;
+            border: 2px solid #e5e7eb;
+            border-radius: 6px;
+            font-size: 0.875rem;
+            transition: border-color 0.2s;
+        }
+
+        .input-field:focus {
+            outline: none;
+            border-color: #3b82f6;
+            box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.1);
+        }
+
+        .button {
+            padding: 0.5rem 1rem;
+            border-radius: 6px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.2s ease;
+            border: none;
+            font-size: 0.875rem;
+        }
+
+        .button-primary {
+            background-color: #3b82f6;
+            color: white;
+        }
+
+        .button-primary:hover {
+            background-color: #2563eb;
+            transform: translateY(-2px);
+            box-shadow: 0 4px 12px rgba(59, 130, 246, 0.4);
+        }
+
+        .button-secondary {
+            background-color: #6b7280;
+            color: white;
+        }
+
+        .button-secondary:hover {
+            background-color: #4b5563;
+            transform: translateY(-2px);
+        }
+
+        .button-danger {
+            background-color: #ef4444;
+            color: white;
+        }
+
+        .button-danger:hover {
+            background-color: #dc2626;
+            transform: translateY(-2px);
+        }
+
+        .button-success {
+            background-color: #10b981;
+            color: white;
+        }
+
+        .button-success:hover {
+            background-color: #059669;
+            transform: translateY(-2px);
+        }
+
+        .button-lg {
+            padding: 1rem 2rem;
+            font-size: 1rem;
+            font-weight: 700;
+        }
+
+        .tabs {
+            display: flex;
+            gap: 0.5rem;
+            border-bottom: 2px solid #e5e7eb;
+            margin-bottom: 1.5rem;
+            flex-wrap: wrap;
+        }
+
+        .tab-button {
+            padding: 0.75rem 1.5rem;
+            border: none;
+            background: none;
+            color: #6b7280;
+            font-weight: 600;
+            cursor: pointer;
+            border-bottom: 3px solid transparent;
+            transition: all 0.2s ease;
+        }
+
+        .tab-button:hover {
+            color: #3b82f6;
+        }
+
+        .tab-button.active {
+            color: #3b82f6;
+            border-bottom-color: #3b82f6;
+        }
+
+        .loading-spinner {
+            display: inline-block;
+            width: 20px;
+            height: 20px;
+            border: 3px solid #f3f4f6;
+            border-top: 3px solid #3b82f6;
+            border-radius: 50%;
+            animation: spin 1s linear infinite;
+        }
+
+        @keyframes spin {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+
+        .slider {
+            width: 100%;
+            height: 6px;
+            border-radius: 3px;
+            background: #e5e7eb;
+            outline: none;
+            -webkit-appearance: none;
+        }
+
+        .slider::-webkit-slider-thumb {
+            -webkit-appearance: none;
+            appearance: none;
+            width: 20px;
+            height: 20px;
+            border-radius: 50%;
+            background: #3b82f6;
+            cursor: pointer;
+            transition: background 0.2s;
+        }
+
+        .slider::-webkit-slider-thumb:hover {
+            background: #2563eb;
+        }
+
+        .slider::-moz-range-thumb {
+            width: 20px;
+            height: 20px;
+            border-radius: 50%;
+            background: #3b82f6;
+            cursor: pointer;
+            border: none;
+        }
+
+        .slider::-moz-range-thumb:hover {
+            background: #2563eb;
+        }
+
+        .color-indicator {
+            display: inline-block;
+            width: 24px;
+            height: 24px;
+            border-radius: 4px;
+            margin-right: 0.5rem;
+            vertical-align: middle;
+            border: 2px solid #e5e7eb;
+        }
+
+        .hidden {
+            display: none !important;
+        }
+    </style>
+</head>
+<body class="bg-gray-100">
+    <!-- 메인 컨테이너 -->
+    <div class="min-h-screen">
+        <!-- 헤더 -->
+        <header class="bg-gradient-to-r from-blue-600 to-blue-700 text-white shadow-lg">
+            <div class="max-w-6xl mx-auto px-4 py-6">
+                <div class="flex items-center justify-between">
+                    <div>
+                        <h1 class="text-3xl font-bold">🎓 교실 자리배정 도우미</h1>
+                        <p class="text-blue-100 mt-1">스마트한 방법으로 자리를 배치하세요</p>
+                    </div>
+                    <div class="text-sm opacity-75">
+                        <p>Ctrl+F8: 고급설정 토글</p>
+                    </div>
+                </div>
+            </div>
+        </header>
+
+        <!-- 메인 콘텐츠 -->
+        <main class="max-w-6xl mx-auto px-4 py-8">
+            <!-- 탭 네비게이션 -->
+            <div class="tabs">
+                <button class="tab-button active" onclick="switchTab(0)">기본 설정</button>
+                <button class="tab-button" id="advancedTabBtn" onclick="switchTab(1)">고급 설정</button>
+                <button class="tab-button" onclick="switchTab(2)">자리 배치 결과</button>
+            </div>
+
+            <!-- 탭 콘텐츠 -->
+            <div class="tab-content active" id="tab0">
+                <!-- 기본 설정 탭 -->
+                <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+                    <!-- 교실 설정 -->
+                    <div class="lg:col-span-1">
+                        <div class="section-card">
+                            <div class="section-title">🏫 교실 설정</div>
+                            <div class="space-y-4">
+                                <div>
+                                    <label class="block text-sm font-medium text-gray-700 mb-2">행(Row) 수</label>
+                                    <input type="number" id="classroomRows" class="input-field" value="6" min="1" max="20" onchange="updateClassroomSize()">
+                                </div>
+                                <div>
+                                    <label class="block text-sm font-medium text-gray-700 mb-2">열(Column) 수</label>
+                                    <input type="number" id="classroomCols" class="input-field" value="8" min="1" max="20" onchange="updateClassroomSize()">
+                                </div>
+                                <div class="p-3 bg-blue-50 rounded-lg text-sm">
+                                    <p class="text-gray-700">총 <span class="font-bold text-blue-600" id="totalSeats">48</span>개 자리</p>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- 학생 관리 -->
+                    <div class="lg:col-span-2">
+                        <div class="section-card">
+                            <div class="section-title">👥 학생 관리</div>
+                            <div class="space-y-3">
+                                <div class="flex gap-2">
+                                    <input type="text" id="studentName" class="input-field" placeholder="학생 이름 입력" onkeypress="if(event.key === 'Enter') addStudent()">
+                                    <button class="button button-primary" onclick="addStudent()">추가</button>
+                                </div>
+                                <div id="studentList" class="space-y-2 max-h-96 overflow-y-auto">
+                                    <!-- 학생들이 여기에 표시됨 -->
+                                </div>
+                                <div class="text-sm text-gray-600">
+                                    학생 수: <span class="font-bold" id="studentCount">0</span> / <span id="totalSeatsForStudents">48</span>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- 학생 선호도 -->
+                <div class="section-card">
+                    <div class="section-title">⭐ 학생 선호도</div>
+                    <div id="preferenceList" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3">
+                        <!-- 학생 선호도가 여기에 표시됨 -->
+                    </div>
+                </div>
+
+                <!-- 저장/불러오기 -->
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                    <button class="button button-secondary button-lg w-full" onclick="saveSettings()">💾 설정 저장 (JSON)</button>
+                    <button class="button button-secondary button-lg w-full" onclick="loadSettings()">📂 설정 불러오기</button>
+                </div>
+
+                <!-- 자리 배치 실행 -->
+                <button class="w-full button button-success button-lg mt-6 hover-scale" onclick="startSeatingArrangement()">
+                    🎯 자리 배치 실행
+                </button>
+            </div>
+
+            <!-- 고급 설정 탭 -->
+            <div class="tab-content" id="tab1">
+                <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+                    <!-- 고정석 설정 -->
+                    <div class="section-card">
+                        <div class="section-title">📍 고정석 설정</div>
+                        <div class="space-y-3">
+                            <div>
+                                <label class="block text-sm font-medium text-gray-700 mb-2">학생 선택</label>
+                                <select id="fixedStudentSelect" class="input-field">
+                                    <option value="">학생을 선택하세요</option>
+                                </select>
+                            </div>
+                            <div>
+                                <label class="block text-sm font-medium text-gray-700 mb-2">위치 선택 (행, 열)</label>
+                                <div class="flex gap-2">
+                                    <input type="number" id="fixedRow" class="input-field" placeholder="행" min="0" max="20">
+                                    <input type="number" id="fixedCol" class="input-field" placeholder="열" min="0" max="20">
+                                </div>
+                            </div>
+                            <button class="button button-primary w-full" onclick="addFixedSeat()">고정석 추가</button>
+                            <div id="fixedSeatList" class="space-y-2 max-h-48 overflow-y-auto">
+                                <!-- 고정석이 여기에 표시됨 -->
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- 피해야 할 짝 -->
+                    <div class="section-card">
+                        <div class="section-title">⚠️ 피해야 할 짝</div>
+                        <div class="space-y-3">
+                            <div>
+                                <label class="block text-sm font-medium text-gray-700 mb-2">학생 1</label>
+                                <select id="avoidStudent1" class="input-field">
+                                    <option value="">학생을 선택하세요</option>
+                                </select>
+                            </div>
+                            <div>
+                                <label class="block text-sm font-medium text-gray-700 mb-2">학생 2</label>
+                                <select id="avoidStudent2" class="input-field">
+                                    <option value="">학생을 선택하세요</option>
+                                </select>
+                            </div>
+                            <button class="button button-primary w-full" onclick="addAvoidPair()">쌍 추가</button>
+                            <div id="avoidPairList" class="space-y-2 max-h-48 overflow-y-auto">
+                                <!-- 피해야 할 짝이 여기에 표시됨 -->
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- 영역 설정 -->
+                <div class="section-card">
+                    <div class="section-title">🗺️ 영역 설정</div>
+                    <div class="space-y-4">
+                        <div class="flex gap-4">
+                            <label class="flex items-center cursor-pointer">
+                                <input type="radio" name="areaMode" value="auto" checked onchange="updateAreaMode()" class="mr-2">
+                                <span>자동 설정 (앞쪽 1/3, 뒷쪽 1/3)</span>
+                            </label>
+                            <label class="flex items-center cursor-pointer">
+                                <input type="radio" name="areaMode" value="manual" onchange="updateAreaMode()" class="mr-2">
+                                <span>수동 설정</span>
+                            </label>
+                        </div>
+
+                        <div id="manualAreaSettings" class="hidden space-y-4">
+                            <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                                <div>
+                                    <label class="block text-sm font-medium text-gray-700 mb-2">
+                                        <span class="color-indicator" style="background-color: #ffa500;"></span>앞자리 영역
+                                    </label>
+                                    <div class="flex gap-2">
+                                        <div>
+                                            <input type="number" id="frontAreaStart" class="input-field" placeholder="시작" min="0" max="20" value="0">
+                                            <span class="text-xs text-gray-500">행</span>
+                                        </div>
+                                        <div>
+                                            <input type="number" id="frontAreaEnd" class="input-field" placeholder="끝" min="0" max="20" value="2">
+                                            <span class="text-xs text-gray-500">행</span>
+                                        </div>
+                                    </div>
+                                </div>
+
+                                <div>
+                                    <label class="block text-sm font-medium text-gray-700 mb-2">
+                                        <span class="color-indicator" style="background-color: #87ceeb;"></span>뒷자리 영역
+                                    </label>
+                                    <div class="flex gap-2">
+                                        <div>
+                                            <input type="number" id="backAreaStart" class="input-field" placeholder="시작" min="0" max="20">
+                                            <input type="number" id="backAreaEnd" class="input-field" placeholder="끝" min="0" max="20">
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                                <div>
+                                    <label class="block text-sm font-medium text-gray-700 mb-2">앞자리에 앉힐 학생 선택</label>
+                                    <select id="frontAreaStudents" multiple class="input-field" style="height: 120px;">
+                                        <!-- 학생들이 여기에 표시됨 -->
+                                    </select>
+                                    <span class="text-xs text-gray-500">Ctrl+클릭으로 복수 선택</span>
+                                </div>
+                                <div>
+                                    <label class="block text-sm font-medium text-gray-700 mb-2">뒷자리에 앉힐 학생 선택</label>
+                                    <select id="backAreaStudents" multiple class="input-field" style="height: 120px;">
+                                        <!-- 학생들이 여기에 표시됨 -->
+                                    </select>
+                                    <span class="text-xs text-gray-500">Ctrl+클릭으로 복수 선택</span>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- 그리드 시각화 -->
+                        <div class="mt-6 p-4 bg-gray-50 rounded-lg">
+                            <p class="text-sm font-medium text-gray-700 mb-3">영역 미리보기</p>
+                            <div id="areaVisualization" class="cell-grid" style="grid-template-columns: repeat(8, 1fr);">
+                                <!-- 그리드가 여기에 표시됨 -->
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 자리 배치 결과 탭 -->
+            <div class="tab-content" id="tab2">
+                <div class="space-y-6">
+                    <!-- 컨트롤 패널 -->
+                    <div class="section-card">
+                        <div class="section-title">🎛️ 보기 옵션</div>
+                        <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
+                            <label class="flex items-center cursor-pointer">
+                                <input type="checkbox" id="rotateView" onchange="updateResultView()" class="mr-2 w-4 h-4">
+                                <span class="text-sm font-medium">180도 회전 보기</span>
+                            </label>
+                            <label class="flex items-center cursor-pointer">
+                                <input type="checkbox" id="maskMode" onchange="updateResultView()" class="mr-2 w-4 h-4">
+                                <span class="text-sm font-medium">👁️ 마스크 모드</span>
+                            </label>
+                        </div>
+
+                        <div class="grid grid-cols-1 md:grid-cols-2 gap-6 mt-6">
+                            <div>
+                                <label class="block text-sm font-medium text-gray-700 mb-2">셀 크기</label>
+                                <div class="flex items-center gap-3">
+                                    <input type="range" id="cellSizeSlider" class="slider flex-1" min="30" max="120" value="60" onchange="updateResultView()">
+                                    <span class="text-sm font-medium w-12" id="cellSizeValue">60px</span>
+                                </div>
+                            </div>
+                            <div>
+                                <label class="block text-sm font-medium text-gray-700 mb-2">폰트 크기</label>
+                                <div class="flex items-center gap-3">
+                                    <input type="range" id="fontSizeSlider" class="slider flex-1" min="8" max="24" value="14" onchange="updateResultView()">
+                                    <span class="text-sm font-medium w-12" id="fontSizeValue">14px</span>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- 자리 배치도 -->
+                    <div class="section-card">
+                        <div class="section-title">📋 자리 배치도</div>
+                        <div id="resultGrid" class="cell-grid overflow-auto" style="max-height: 600px;">
+                            <!-- 자리 배치도가 여기에 표시됨 -->
+                        </div>
+                        <p class="text-xs text-gray-500 mt-3">클릭해서 두 학생 자리 교환 가능 (고정석 제외)</p>
+                    </div>
+
+                    <!-- 하단 버튼 -->
+                    <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+                        <button class="button button-secondary button-lg" onclick="exportToExcel()">📊 엑셀 내보내기</button>
+                        <button class="button button-primary button-lg" onclick="copyToClipboard()">📋 복사</button>
+                        <button class="button button-success button-lg" onclick="resetToBasicTab()">🔄 다시 배치</button>
+                    </div>
+                </div>
+            </div>
+        </main>
+    </div>
+
+    <!-- 카운트다운 모달 -->
+    <div class="modal-overlay" id="countdownModal">
+        <div class="modal-content countdown-modal">
+            <p class="text-xl font-bold text-gray-700 mb-4">자리 배치 준비 중...</p>
+            <div class="countdown-display" id="countdownDisplay">3</div>
+        </div>
+    </div>
+
+    <!-- 로딩 모달 -->
+    <div class="modal-overlay" id="loadingModal">
+        <div class="modal-content">
+            <div class="text-center">
+                <div class="loading-spinner"></div>
+                <p class="text-gray-700 font-medium mt-4">배치 중입니다...</p>
+            </div>
+        </div>
+    </div>
+
+    <!-- 에러 모달 -->
+    <div class="modal-overlay" id="errorModal">
+        <div class="modal-content">
+            <h2 class="text-xl font-bold text-red-600 mb-4">⚠️ 오류</h2>
+            <p id="errorMessage" class="text-gray-700 mb-6"></p>
+            <button class="button button-danger button-lg w-full" onclick="closeErrorModal()">확인</button>
+        </div>
+    </div>
+
+    <!-- 숨겨진 파일 입력 -->
+    <input type="file" id="fileInput" style="display: none;" accept=".json">
+
+    <script>
+        // ============ 상태 관리 ============
+        const state = {
+            students: [],
+            classroom: { rows: 6, cols: 8 },
+            preferences: {}, // { studentName: 'front'/'back'/'normal' }
+            fixedSeats: [], // [{ student, row, col }]
+            avoidPairs: [], // [{ student1, student2 }]
+            seatingResult: null, // 2D 배열
+            selectedCell: null,
+            areaMode: 'auto',
+            frontAreaRange: [0, 2],
+            backAreaRange: [4, 5],
+            frontAreaStudents: [],
+            backAreaStudents: [],
+        };
+
+        // ============ 초기화 ============
+        document.addEventListener('DOMContentLoaded', () => {
+            updateClassroomSize();
+            document.addEventListener('keydown', (e) => {
+                if (e.ctrlKey && e.key === 'F8') {
+                    e.preventDefault();
+                    toggleAdvancedTab();
+                }
+            });
+        });
+
+        // ============ 탭 관리 ============
+        function switchTab(tabIndex) {
+            document.querySelectorAll('.tab-content').forEach(el => el.classList.remove('active'));
+            document.querySelectorAll('.tab-button').forEach(el => el.classList.remove('active'));
+            
+            const tabs = ['tab0', 'tab1', 'tab2'];
+            document.getElementById(tabs[tabIndex]).classList.add('active');
+            
+            const buttons = document.querySelectorAll('.tab-button:not(.hidden)');
+            if (tabIndex === 0) {
+                buttons[0].classList.add('active');
+            } else if (tabIndex === 1) {
+                buttons[1].classList.add('active');
+            } else {
+                buttons[2].classList.add('active');
+            }
+
+            if (tabIndex === 2) {
+                updateResultView();
+            }
+        }
+
+        function toggleAdvancedTab() {
+            const advBtn = document.getElementById('advancedTabBtn');
+            advBtn.classList.toggle('hidden');
+            
+            // 모달 알림
+            const message = advBtn.classList.contains('hidden') ? '고급 설정 숨김' : '고급 설정 표시';
+            showQuickNotification(message);
+        }
+
+        function showQuickNotification(message) {
+            const notification = document.createElement('div');
+            notification.className = 'fixed top-4 right-4 bg-blue-500 text-white px-6 py-3 rounded-lg shadow-lg z-50 fade-in-animation';
+            notification.textContent = message;
+            document.body.appendChild(notification);
+            setTimeout(() => notification.remove(), 2000);
+        }
+
+        // ============ 교실 설정 ============
+        function updateClassroomSize() {
+            const rows = parseInt(document.getElementById('classroomRows').value);
+            const cols = parseInt(document.getElementById('classroomCols').value);
+            
+            state.classroom.rows = rows;
+            state.classroom.cols = cols;
+            
+            const totalSeats = rows * cols;
+            document.getElementById('totalSeats').textContent = totalSeats;
+            document.getElementById('totalSeatsForStudents').textContent = totalSeats;
+            
+            updateAreaVisualization();
+        }
+
+        // ============ 학생 관리 ============
+        function addStudent() {
+            const input = document.getElementById('studentName');
+            const name = input.value.trim();
+            
+            if (!name) {
+                showError('학생 이름을 입력하세요');
+                return;
+            }
+            
+            if (state.students.includes(name)) {
+                showError('이미 추가된 학생입니다');
+                return;
+            }
+            
+            if (state.students.length >= state.classroom.rows * state.classroom.cols) {
+                showError('더 이상 학생을 추가할 수 없습니다 (자리 초과)');
+                return;
+            }
+            
+            state.students.push(name);
+            state.preferences[name] = 'normal';
+            
+            input.value = '';
+            input.focus();
+            
+            updateStudentUI();
+        }
+
+        function removeStudent(name) {
+            state.students = state.students.filter(s => s !== name);
+            delete state.preferences[name];
+            
+            // 고정석 제거
+            state.fixedSeats = state.fixedSeats.filter(f => f.student !== name);
+            
+            // 피해야 할 짝 제거
+            state.avoidPairs = state.avoidPairs.filter(p => p.student1 !== name && p.student2 !== name);
+            
+            // 영역 설정에서 제거
+            state.frontAreaStudents = state.frontAreaStudents.filter(s => s !== name);
+            state.backAreaStudents = state.backAreaStudents.filter(s => s !== name);
+            
+            updateStudentUI();
+        }
+
+        function updateStudentUI() {
+            const list = document.getElementById('studentList');
+            const count = document.getElementById('studentCount');
+            const prefList = document.getElementById('preferenceList');
+            
+            list.innerHTML = state.students.map(student => `
+                <div class="student-item">
+                    <span class="flex-1">${student}</span>
+                    <button class="button button-danger" onclick="removeStudent('${student}')" style="padding: 0.25rem 0.5rem; font-size: 0.75rem;">삭제</button>
+                </div>
+            `).join('');
+            
+            count.textContent = state.students.length;
+            
+            // 선호도 UI
+            prefList.innerHTML = state.students.map(student => `
+                <div class="p-3 bg-gray-50 rounded-lg">
+                    <label class="block text-sm font-medium text-gray-700 mb-2">${student}</label>
+                    <select class="input-field" onchange="setPreference('${student}', this.value)">
+                        <option value="front" ${state.preferences[student] === 'front' ? 'selected' : ''}>앞자리</option>
+                        <option value="normal" ${state.preferences[student] === 'normal' ? 'selected' : ''}>보통</option>
+                        <option value="back" ${state.preferences[student] === 'back' ? 'selected' : ''}>뒷자리</option>
+                    </select>
+                </div>
+            `).join('');
+            
+            updateSelectElements();
+            updateAreaVisualization();
+        }
+
+        function setPreference(student, preference) {
+            state.preferences[student] = preference;
+        }
+
+        function updateSelectElements() {
+            const fixedSelect = document.getElementById('fixedStudentSelect');
+            const avoid1Select = document.getElementById('avoidStudent1');
+            const avoid2Select = document.getElementById('avoidStudent2');
+            const frontSelect = document.getElementById('frontAreaStudents');
+            const backSelect = document.getElementById('backAreaStudents');
+            
+            const options = state.students.map(s => `<option value="${s}">${s}</option>`).join('');
+            
+            fixedSelect.innerHTML = '<option value="">학생을 선택하세요</option>' + options;
+            avoid1Select.innerHTML = '<option value="">학생을 선택하세요</option>' + options;
+            avoid2Select.innerHTML = '<option value="">학생을 선택하세요</option>' + options;
+            frontSelect.innerHTML = options;
+            backSelect.innerHTML = options;
+        }
+
+        // ============ 고급 설정 ============
+        function addFixedSeat() {
+            const student = document.getElementById('fixedStudentSelect').value;
+            const row = parseInt(document.getElementById('fixedRow').value);
+            const col = parseInt(document.getElementById('fixedCol').value);
+            
+            if (!student || isNaN(row) || isNaN(col)) {
+                showError('모든 정보를 입력하세요');
+                return;
+            }
+            
+            if (row >= state.classroom.rows || col >= state.classroom.cols || row < 0 || col < 0) {
+                showError('유효하지 않은 위치입니다');
+                return;
+            }
+            
+            // 기존 고정석 제거 (같은 학생)
+            state.fixedSeats = state.fixedSeats.filter(f => f.student !== student);
+            
+            state.fixedSeats.push({ student, row, col });
+            
+            document.getElementById('fixedStudentSelect').value = '';
+            document.getElementById('fixedRow').value = '';
+            document.getElementById('fixedCol').value = '';
+            
+            updateFixedSeatUI();
+        }
+
+        function removeFixedSeat(student) {
+            state.fixedSeats = state.fixedSeats.filter(f => f.student !== student);
+            updateFixedSeatUI();
+        }
+
+        function updateFixedSeatUI() {
+            const list = document.getElementById('fixedSeatList');
+            list.innerHTML = state.fixedSeats.map(f => `
+                <div class="p-2 bg-pink-50 border border-pink-200 rounded-lg flex justify-between items-center">
+                    <span class="text-sm">${f.student} → (${f.row}, ${f.col})</span>
+                    <button class="button button-danger" onclick="removeFixedSeat('${f.student}')" style="padding: 0.25rem 0.5rem; font-size: 0.75rem;">제거</button>
+                </div>
+            `).join('');
+        }
+
+        function addAvoidPair() {
+            const s1 = document.getElementById('avoidStudent1').value;
+            const s2 = document.getElementById('avoidStudent2').value;
+            
+            if (!s1 || !s2) {
+                showError('두 학생을 모두 선택하세요');
+                return;
+            }
+            
+            if (s1 === s2) {
+                showError('다른 학생을 선택하세요');
+                return;
+            }
+            
+            // 중복 제거
+            const pairExists = state.avoidPairs.some(p => 
+                (p.student1 === s1 && p.student2 === s2) || 
+                (p.student1 === s2 && p.student2 === s1)
+            );
+            
+            if (pairExists) {
+                showError('이미 추가된 짝입니다');
+                return;
+            }
+            
+            state.avoidPairs.push({ student1: s1, student2: s2 });
+            
+            document.getElementById('avoidStudent1').value = '';
+            document.getElementById('avoidStudent2').value = '';
+            
+            updateAvoidPairUI();
+        }
+
+        function removeAvoidPair(s1, s2) {
+            state.avoidPairs = state.avoidPairs.filter(p => 
+                !(p.student1 === s1 && p.student2 === s2) && 
+                !(p.student1 === s2 && p.student2 === s1)
+            );
+            updateAvoidPairUI();
+        }
+
+        function updateAvoidPairUI() {
+            const list = document.getElementById('avoidPairList');
+            list.innerHTML = state.avoidPairs.map(p => `
+                <div class="p-2 bg-yellow-50 border border-yellow-200 rounded-lg flex justify-between items-center">
+                    <span class="text-sm">${p.student1} ↔ ${p.student2}</span>
+                    <button class="button button-danger" onclick="removeAvoidPair('${p.student1}', '${p.student2}')" style="padding: 0.25rem 0.5rem; font-size: 0.75rem;">제거</button>
+                </div>
+            `).join('');
+        }
+
+        function updateAreaMode() {
+            const mode = document.querySelector('input[name="areaMode"]:checked').value;
+            state.areaMode = mode;
+            
+            const manualSettings = document.getElementById('manualAreaSettings');
+            manualSettings.classList.toggle('hidden', mode === 'auto');
+            
+            if (mode === 'auto') {
+                const rows = state.classroom.rows;
+                state.frontAreaRange = [0, Math.ceil(rows / 3) - 1];
+                state.backAreaRange = [Math.floor(rows * 2 / 3), rows - 1];
+            } else {
+                state.frontAreaRange = [
+                    parseInt(document.getElementById('frontAreaStart').value) || 0,
+                    parseInt(document.getElementById('frontAreaEnd').value) || 2
+                ];
+                state.backAreaRange = [
+                    parseInt(document.getElementById('backAreaStart').value) || Math.ceil(state.classroom.rows * 2 / 3),
+                    parseInt(document.getElementById('backAreaEnd').value) || state.classroom.rows - 1
+                ];
+            }
+            
+            updateAreaVisualization();
+        }
+
+        function updateAreaVisualization() {
+            const viz = document.getElementById('areaVisualization');
+            const { rows, cols } = state.classroom;
+            
+            // 동적으로 그리드 열 설정
+            viz.style.gridTemplateColumns = `repeat(${cols}, 1fr)`;
+            
+            let html = '';
+            for (let r = 0; r < rows; r++) {
+                for (let c = 0; c < cols; c++) {
+                    let colorClass = 'normal-area';
+                    
+                    if (r >= state.frontAreaRange[0] && r <= state.frontAreaRange[1]) {
+                        colorClass = 'front-area';
+                    } else if (r >= state.backAreaRange[0] && r <= state.backAreaRange[1]) {
+                        colorClass = 'back-area';
+                    }
+                    
+                    // 고정석 확인
+                    const fixed = state.fixedSeats.find(f => f.row === r && f.col === c);
+                    if (fixed) {
+                        colorClass = 'fixed-area';
+                    }
+                    
+                    html += `<div class="grid-cell ${colorClass}" style="font-size: 10px; padding: 4px;">
+                        ${r},${c}
+                    </div>`;
+                }
+            }
+            
+            viz.innerHTML = html;
+        }
+
+        // ============ 저장/불러오기 ============
+        function saveSettings() {
+            const data = {
+                classroom: state.classroom,
+                students: state.students,
+                preferences: state.preferences,
+                fixedSeats: state.fixedSeats,
+                avoidPairs: state.avoidPairs,
+                areaMode: state.areaMode,
+                frontAreaRange: state.frontAreaRange,
+                backAreaRange: state.backAreaRange,
+                frontAreaStudents: state.frontAreaStudents,
+                backAreaStudents: state.backAreaStudents,
+            };
+            
+            const json = JSON.stringify(data, null, 2);
+            const blob = new Blob([json], { type: 'application/json' });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = `classroom_config_${new Date().toISOString().slice(0, 10)}.json`;
+            a.click();
+            URL.revokeObjectURL(url);
+            
+            showQuickNotification('✅ 설정이 저장되었습니다');
+        }
+
+        function loadSettings() {
+            const input = document.getElementById('fileInput');
+            input.click();
+        }
+
+        document.getElementById('fileInput').addEventListener('change', (e) => {
+            const file = e.target.files[0];
+            if (!file) return;
+            
+            const reader = new FileReader();
+            reader.onload = (event) => {
+                try {
+                    const data = JSON.parse(event.target.result);
+                    
+                    state.classroom = data.classroom;
+                    state.students = data.students;
+                    state.preferences = data.preferences;
+                    state.fixedSeats = data.fixedSeats;
+                    state.avoidPairs = data.avoidPairs;
+                    state.areaMode = data.areaMode || 'auto';
+                    state.frontAreaRange = data.frontAreaRange;
+                    state.backAreaRange = data.backAreaRange;
+                    state.frontAreaStudents = data.frontAreaStudents || [];
+                    state.backAreaStudents = data.backAreaStudents || [];
+                    
+                    // UI 업데이트
+                    document.getElementById('classroomRows').value = state.classroom.rows;
+                    document.getElementById('classroomCols').value = state.classroom.cols;
+                    
+                    document.querySelector(`input[name="areaMode"][value="${state.areaMode}"]`).checked = true;
+                    if (state.areaMode === 'manual') {
+                        document.getElementById('frontAreaStart').value = state.frontAreaRange[0];
+                        document.getElementById('frontAreaEnd').value = state.frontAreaRange[1];
+                        document.getElementById('backAreaStart').value = state.backAreaRange[0];
+                        document.getElementById('backAreaEnd').value = state.backAreaRange[1];
+                    }
+                    
+                    updateStudentUI();
+                    updateFixedSeatUI();
+                    updateAvoidPairUI();
+                    updateAreaVisualization();
+                    
+                    showQuickNotification('✅ 설정이 불러워졌습니다');
+                } catch (error) {
+                    showError('파일 형식이 올바르지 않습니다');
+                }
+            };
+            reader.readAsText(file);
+            
+            e.target.value = '';
+        });
+
+        // ============ 자리 배치 알고리즘 ============
+        async function startSeatingArrangement() {
+            if (state.students.length === 0) {
+                showError('최소 1명 이상의 학생이 필요합니다');
+                return;
+            }
+            
+            if (state.fixedSeats.length > 0) {
+                // 고정석 검증
+                for (const fixed of state.fixedSeats) {
+                    if (fixed.row >= state.classroom.rows || fixed.col >= state.classroom.cols) {
+                        showError(`${fixed.student}의 고정석 위치가 유효하지 않습니다`);
+                        return;
+                    }
+                }
+            }
+            
+            // 카운트다운
+            await showCountdown();
+            
+            // 배치 실행
+            document.getElementById('loadingModal').classList.add('active');
+            
+            setTimeout(() => {
+                try {
+                    const result = performSeating();
+                    
+                    if (result) {
+                        state.seatingResult = result;
+                        document.getElementById('loadingModal').classList.remove('active');
+                        switchTab(2);
+                        playSuccessSound();
+                    }
+                } catch (error) {
+                    document.getElementById('loadingModal').classList.remove('active');
+                    showError(error.message);
+                }
+            }, 1000);
+        }
+
+        function performSeating() {
+            const { rows, cols } = state.classroom;
+            const grid = Array(rows).fill(null).map(() => Array(cols).fill(null));
+            
+            // 고정석 먼저 배치
+            for (const fixed of state.fixedSeats) {
+                grid[fixed.row][fixed.col] = fixed.student;
+            }
+            
+            // 배치할 학생 목록
+            const toPlace = state.students.filter(s => 
+                !state.fixedSeats.some(f => f.student === s)
+            );
+            
+            // 학생 순서 랜덤화
+            toPlace.sort(() => Math.random() - 0.5);
+            
+            // 백트래킹
+            const placed = new Set();
+            state.fixedSeats.forEach(f => placed.add(f.student));
+            
+            const backtrack = (index) => {
+                if (index === toPlace.length) {
+                    return true;
+                }
+                
+                const student = toPlace[index];
+                const pref = state.preferences[student] || 'normal';
+                
+                // 선호도 기반 행 순서
+                let rowOrder = [];
+                if (pref === 'front') {
+                    rowOrder = Array.from({length: rows}, (_, i) => i);
+                } else if (pref === 'back') {
+                    rowOrder = Array.from({length: rows}, (_, i) => rows - 1 - i);
+                } else {
+                    // 중간부터 시작
+                    rowOrder = [];
+                    const start = Math.floor(rows / 2);
+                    for (let d = 0; d < rows; d++) {
+                        if (start + d < rows) rowOrder.push(start + d);
+                        if (start - d >= 0 && start - d !== start + d) rowOrder.push(start - d);
+                    }
+                }
+                
+                // 위치 시도
+                for (const r of rowOrder) {
+                    for (let c = 0; c < cols; c++) {
+                        if (grid[r][c] === null && isValidPlacement(student, r, c, grid)) {
+                            grid[r][c] = student;
+                            
+                            if (backtrack(index + 1)) {
+                                return true;
+                            }
+                            
+                            grid[r][c] = null;
+                        }
+                    }
+                }
+                
+                return false;
+            };
+            
+            if (backtrack(0)) {
+                return grid;
+            } else {
+                throw new Error('배치 불가능: 제약조건을 만족하는 배치를 찾을 수 없습니다');
+            }
+        }
+
+        function isValidPlacement(student, row, col, grid) {
+            // 피해야 할 짝 검사 (인접 + 대각선)
+            const adjacents = [
+                [-1, -1], [-1, 0], [-1, 1],
+                [0, -1],           [0, 1],
+                [1, -1],  [1, 0],  [1, 1]
+            ];
+            
+            for (const [dr, dc] of adjacents) {
+                const nr = row + dr;
+                const nc = col + dc;
+                
+                if (nr >= 0 && nr < state.classroom.rows && nc >= 0 && nc < state.classroom.cols) {
+                    const neighbor = grid[nr][nc];
+                    if (neighbor) {
+                        const shouldAvoid = state.avoidPairs.some(p => 
+                            (p.student1 === student && p.student2 === neighbor) ||
+                            (p.student1 === neighbor && p.student2 === student)
+                        );
+                        
+                        if (shouldAvoid) {
+                            return false;
+                        }
+                    }
+                }
+            }
+            
+            return true;
+        }
+
+        // ============ 결과 표시 ============
+        function updateResultView() {
+            if (!state.seatingResult) return;
+            
+            const cellSize = parseInt(document.getElementById('cellSizeSlider').value);
+            const fontSize = parseInt(document.getElementById('fontSizeSlider').value);
+            const rotate = document.getElementById('rotateView').checked;
+            const mask = document.getElementById('maskMode').checked;
+            
+            document.getElementById('cellSizeValue').textContent = cellSize + 'px';
+            document.getElementById('fontSizeValue').textContent = fontSize + 'px';
+            
+            const grid = document.getElementById('resultGrid');
+            const { rows, cols } = state.classroom;
+            
+            grid.style.gridTemplateColumns = `repeat(${cols}, 1fr)`;
+            
+            let html = '';
+            let cellsData = [];
+            
+            for (let r = 0; r < rows; r++) {
+                for (let c = 0; c < cols; c++) {
+                    let actualR = r;
+                    let actualC = c;
+                    
+                    if (rotate) {
+                        actualR = rows - 1 - r;
+                        actualC = cols - 1 - c;
+                    }
+                    
+                    const student = state.seatingResult[actualR][actualC];
+                    cellsData.push({ r: actualR, c: actualC, student });
+                }
+            }
+            
+            cellsData.forEach((cell, index) => {
+                let colorClass = 'normal-area';
+                
+                const fixed = state.fixedSeats.find(f => f.row === cell.r && f.col === cell.c);
+                if (fixed) {
+                    colorClass = 'fixed-area';
+                } else if (cell.r >= state.frontAreaRange[0] && cell.r <= state.frontAreaRange[1]) {
+                    colorClass = 'front-area';
+                } else if (cell.r >= state.backAreaRange[0] && cell.r <= state.backAreaRange[1]) {
+                    colorClass = 'back-area';
+                }
+                
+                const isMasked = mask && !cell.student.classList?.contains('unmasked');
+                
+                html += `<div 
+                    class="grid-cell ${colorClass} ${isMasked ? 'masked' : ''}" 
+                    data-index="${index}"
+                    onclick="toggleCellOrSwap(${index})"
+                    style="
+                        width: ${cellSize}px; 
+                        height: ${cellSize}px; 
+                        font-size: ${fontSize}px;
+                    "
+                    data-student="${cell.student}"
+                    data-row="${cell.r}"
+                    data-col="${cell.c}"
+                    data-fixed="${fixed ? 'true' : 'false'}"
+                >${cell.student}</div>`;
+            });
+            
+            grid.innerHTML = html;
+        }
+
+        let selectionMode = false;
+        let firstSelectedCell = null;
+
+        function toggleCellOrSwap(index) {
+            const cells = document.querySelectorAll('[data-index]');
+            const cell = cells[index];
+            const isFixed = cell.dataset.fixed === 'true';
+            const maskMode = document.getElementById('maskMode').checked;
+            
+            if (maskMode) {
+                // 마스크 모드: 클릭시 공개
+                cell.textContent = cell.dataset.student;
+                cell.classList.remove('masked');
+                cell.dataset.student = cell.dataset.student;
+                return;
+            }
+            
+            if (isFixed) {
+                showQuickNotification('⚠️ 고정석은 이동할 수 없습니다');
+                return;
+            }
+            
+            if (!firstSelectedCell) {
+                firstSelectedCell = index;
+                cell.classList.add('selected');
+                showQuickNotification('첫 번째 자리를 선택했습니다. 교환할 자리를 선택하세요');
+            } else {
+                const cells2 = document.querySelectorAll('[data-index]');
+                const firstCell = cells2[firstSelectedCell];
+                const secondCell = cell;
+                
+                if (firstSelectedCell === index) {
+                    firstCell.classList.remove('selected');
+                    firstSelectedCell = null;
+                    return;
+                }
+                
+                if (secondCell.dataset.fixed === 'true') {
+                    showQuickNotification('⚠️ 고정석은 이동할 수 없습니다');
+                    return;
+                }
+                
+                // 자리 교환
+                const temp = firstCell.textContent;
+                firstCell.textContent = secondCell.textContent;
+                secondCell.textContent = temp;
+                
+                const tempData = firstCell.dataset.student;
+                firstCell.dataset.student = secondCell.dataset.student;
+                secondCell.dataset.student = tempData;
+                
+                firstCell.classList.remove('selected');
+                firstSelectedCell = null;
+                
+                showQuickNotification('✅ 자리가 교환되었습니다');
+            }
+        }
+
+        function exportToExcel() {
+            if (!state.seatingResult) return;
+            
+            let csv = '자리 배치 결과\n\n';
+            const { rows, cols } = state.classroom;
+            
+            for (let r = 0; r < rows; r++) {
+                for (let c = 0; c < cols; c++) {
+                    csv += state.seatingResult[r][c] + ',';
+                }
+                csv += '\n';
+            }
+            
+            const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = `seating_${new Date().toISOString().slice(0, 10)}.csv`;
+            a.click();
+            URL.revokeObjectURL(url);
+            
+            showQuickNotification('✅ 엑셀로 내보내졌습니다');
+        }
+
+        function copyToClipboard() {
+            if (!state.seatingResult) return;
+            
+            let text = '';
+            const { rows, cols } = state.classroom;
+            
+            for (let r = 0; r < rows; r++) {
+                for (let c = 0; c < cols; c++) {
+                    text += (state.seatingResult[r][c] || '빈 자리') + '\t';
+                }
+                text += '\n';
+            }
+            
+            navigator.clipboard.writeText(text).then(() => {
+                showQuickNotification('✅ 클립보드에 복사되었습니다');
+            });
+        }
+
+        function resetToBasicTab() {
+            state.seatingResult = null;
+            state.selectedCell = null;
+            firstSelectedCell = null;
+            switchTab(0);
+        }
+
+        // ============ 카운트다운 및 효과음 ============
+        function showCountdown() {
+            return new Promise(resolve => {
+                const modal = document.getElementById('countdownModal');
+                const display = document.getElementById('countdownDisplay');
+                modal.classList.add('active');
+                
+                let count = 3;
+                
+                const interval = setInterval(() => {
+                    display.textContent = count;
+                    playBeepSound();
+                    
+                    if (count === 0) {
+                        clearInterval(interval);
+                        playFinalSound();
+                        modal.classList.remove('active');
+                        resolve();
+                    }
+                    
+                    count--;
+                }, 800);
+            });
+        }
+
+        function playBeepSound() {
+            try {
+                const audioContext = new (window.AudioContext || window.webkitAudioContext)();
+                const oscillator = audioContext.createOscillator();
+                const gain = audioContext.createGain();
+                
+                oscillator.connect(gain);
+                gain.connect(audioContext.destination);
+                
+                oscillator.frequency.value = 800;
+                oscillator.type = 'sine';
+                
+                gain.gain.setValueAtTime(0.3, audioContext.currentTime);
+                gain.gain.exponentialRampToValueAtTime(0.01, audioContext.currentTime + 0.1);
+                
+                oscillator.start(audioContext.currentTime);
+                oscillator.stop(audioContext.currentTime + 0.1);
+            } catch (e) {
+                // 오디오 지원 안 함
+            }
+        }
+
+        function playFinalSound() {
+            try {
+                const audioContext = new (window.AudioContext || window.webkitAudioContext)();
+                
+                // 상향 음
+                const osc1 = audioContext.createOscillator();
+                const gain1 = audioContext.createGain();
+                osc1.connect(gain1);
+                gain1.connect(audioContext.destination);
+                osc1.frequency.setValueAtTime(1000, audioContext.currentTime);
+                osc1.frequency.exponentialRampToValueAtTime(1500, audioContext.currentTime + 0.2);
+                gain1.gain.setValueAtTime(0.3, audioContext.currentTime);
+                gain1.gain.exponentialRampToValueAtTime(0.01, audioContext.currentTime + 0.2);
+                osc1.start(audioContext.currentTime);
+                osc1.stop(audioContext.currentTime + 0.2);
+            } catch (e) {
+                // 오디오 지원 안 함
+            }
+        }
+
+        function playSuccessSound() {
+            try {
+                const audioContext = new (window.AudioContext || window.webkitAudioContext)();
+                
+                const frequencies = [523, 659, 784]; // C5, E5, G5
+                frequencies.forEach((freq, i) => {
+                    const osc = audioContext.createOscillator();
+                    const gain = audioContext.createGain();
+                    osc.connect(gain);
+                    gain.connect(audioContext.destination);
+                    
+                    osc.frequency.value = freq;
+                    gain.gain.setValueAtTime(0.2, audioContext.currentTime + i * 0.15);
+                    gain.gain.exponentialRampToValueAtTime(0.01, audioContext.currentTime + i * 0.15 + 0.2);
+                    
+                    osc.start(audioContext.currentTime + i * 0.15);
+                    osc.stop(audioContext.currentTime + i * 0.15 + 0.2);
+                });
+            } catch (e) {
+                // 오디오 지원 안 함
+            }
+        }
+
+        // ============ 에러 처리 ============
+        function showError(message) {
+            document.getElementById('errorMessage').textContent = message;
+            document.getElementById('errorModal').classList.add('active');
+        }
+
+        function closeErrorModal() {
+            document.getElementById('errorModal').classList.remove('active');
+        }
+
+        // ============ 초기 UI 업데이트 ============
+        updateStudentUI();
+    </script>
+</body>
+</html>
